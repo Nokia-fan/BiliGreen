@@ -47,7 +47,7 @@ The default is the `BiliGreen` folder inside the operating system's Downloads di
 
 The path is prominently shown at the top of the app. Enter an absolute path or one beginning with `~`, then select **Apply folder**. The choice is stored only in the current browser. **Open download folder** launches the system file manager.
 
-Videos use `.mp4`; audio-only downloads use `.m4a`. Filenames include the BV ID to avoid collisions. Incomplete downloads use `.part` and can resume when the same item is requested again.
+Videos use `.mp4`; audio-only downloads use `.m4a`. Filenames include the BV ID to avoid collisions. Control characters such as line breaks and tabs in titles and part names are replaced with underscores. Incomplete downloads use `.part` and can resume when the same item is requested again.
 
 ## Quick start
 

@@ -669,8 +669,12 @@ func safeName(s string) string {
 	if s == "" {
 		return "bilibili-video"
 	}
-	r := strings.NewReplacer("/", "_", "\\", "_", ":", "_", "*", "_", "?", "_", "\"", "_", "<", "_", ">", "_", "|", "_")
-	s = r.Replace(s)
+	s = strings.Map(func(r rune) rune {
+		if r < ' ' || strings.ContainsRune("/\\:*?\"<>|", r) {
+			return '_'
+		}
+		return r
+	}, s)
 	if len([]rune(s)) > 120 {
 		s = string([]rune(s)[:120])
 	}
