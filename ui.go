@@ -13,12 +13,56 @@ func serveUI(w http.ResponseWriter, r *http.Request) {
 
 const indexHTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BiliGreen</title><style>
 :root{color-scheme:dark;--bg:#0c1017;--card:#171d28;--line:#2a3445;--text:#edf2ff;--muted:#96a3ba;--brand:#fb7299;--danger:#e55353;--success:#68d9a1}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#242e47 0,transparent 31%),var(--bg);font:15px/1.5 system-ui,sans-serif;color:var(--text)}header{position:sticky;top:0;z-index:2;background:#0c1017e8;backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}nav,main{max-width:1080px;margin:auto;padding:14px 20px}nav{display:flex;align-items:center;gap:8px}.logo{font-size:24px;font-weight:850;margin-right:auto}.logo b{color:var(--brand)}button,.tab{border:0;border-radius:9px;background:#252d3c;color:var(--text);font-weight:650;padding:10px 14px;cursor:pointer}.primary{background:var(--brand);color:#fff}.danger{background:var(--danger);color:#fff}.btn-sm{padding:6px 12px;font-size:13px;border-radius:8px}.tab.active{background:#384257}.status{color:var(--muted);font-size:13px}main{padding-top:24px}.toolbar{display:flex;gap:10px;margin-bottom:18px}input,select{border:1px solid var(--line);background:#101621;color:var(--text);padding:11px 13px;border-radius:9px;outline:0}input{flex:1}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:15px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}.card img{width:100%;aspect-ratio:16/10;object-fit:cover;background:#0d121b}.body{padding:13px}.title{font-weight:700;min-height:45px}.meta,.hint{color:var(--muted);font-size:13px}.card button{width:100%;margin-top:10px}.panel{background:var(--card);border:1px solid var(--line);padding:16px;border-radius:14px;margin-bottom:18px}.download-location{border-color:#586987;background:linear-gradient(135deg,#1b2638,#171d28)}.path-display{font-size:14px;color:#fff;overflow-wrap:anywhere;margin:8px 0}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.hidden{display:none!important}.task{padding:12px 0;border-top:1px solid var(--line)}.task-header{display:flex;align-items:center;justify-content:space-between;gap:10px}.task-actions{display:flex;gap:6px;flex-shrink:0}progress{width:100%;accent-color:var(--brand);margin:6px 0}dialog{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:720px;width:92%}dialog::backdrop{background:#000a}dialog input{width:100%;margin:10px 0}video{width:100%;max-height:72vh;background:#000;border-radius:10px}.error{color:var(--danger)}.success{color:var(--success)}table.history-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}table.history-table th,table.history-table td{padding:8px;border-bottom:1px solid var(--line);text-align:left}@media(max-width:720px){nav{flex-wrap:wrap}.logo{width:100%}.toolbar{flex-wrap:wrap}.toolbar input{min-width:100%}}
+.queue{margin-top:22px;overflow-wrap:anywhere}
+.queue-bar,#taskFilters{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.queue-bar{margin-bottom:10px}
+.queue-bar strong{margin-right:auto}
+#taskFilters [aria-pressed=true]{background:#384257;box-shadow:inset 0 -2px var(--brand)}
+#taskQuery{min-width:150px}
+.queue :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+#taskSummary{margin:10px 0}
 </style></head><body><header><nav><div class="logo">Bili<b>Green</b></div><button class="tab active" data-view="feed">热门</button><button class="tab" data-view="search">搜索</button><button class="tab" data-view="favorites">收藏夹</button><button id="login">登录</button><button id="shutdown">退出程序</button><span id="account" class="status">未登录</span></nav></header><main>
 <section class="panel download-location"><strong>下载保存位置</strong><div id="pathDisplay" class="path-display">正在读取…</div><div class="row"><input id="output" placeholder="输入自定义下载目录"><button id="savePath">应用目录</button><button id="openFolder" class="primary">打开下载目录</button></div><div class="hint">默认使用系统“下载/BiliGreen”文件夹；自定义路径仅保存在此浏览器中。</div></section>
 <section id="feedView"><div class="toolbar"><strong>即时热门</strong><button id="refresh">刷新推送</button></div><div id="feed" class="grid"></div></section>
 <section id="searchView" class="hidden"><div class="toolbar"><input id="keyword" placeholder="搜索 B 站视频"><button id="searchBtn" class="primary">搜索</button></div><div id="results" class="grid"></div></section>
 <section id="favoritesView" class="hidden"><div class="panel"><div class="row"><select id="folder"></select><label>加载/下载数量（0=全部）<input id="batchLimit" type="number" min="0" value="20"></label><button id="loadFolder">加载列表</button><button id="openMigrationHistory">迁移记录与撤回</button></div><div class="row"><label>批量类型 <select id="batchMode"><option value="video">视频</option><option value="audio">仅音频（最高音质）</option></select></label><label>视频清晰度 <select id="batchQN"><option value="127">每个视频的最高可用</option><option value="120">4K</option><option value="116">1080P 60帧</option><option value="112">1080P+</option><option value="80">1080P</option><option value="64">720P</option></select></label><label>下载后处理 <select id="after"><option value="">保留在原收藏夹</option><option value="move">迁移到另一收藏夹</option><option value="remove">取消收藏</option></select></label><label id="targetWrap" class="hidden">目标收藏夹 <select id="target"></select></label></div><div class="row"><button id="selectAll">全选/取消全选</button><button id="batchDownload" class="primary">下载已勾选视频</button></div><div class="hint">数量设为 0 可加载并一键下载整个收藏夹；多 P 视频会下载全部分 P。仅在文件完整下载成功后执行收藏夹后处理。</div></div><div id="favoriteItems" class="grid"></div></section>
-<section class="panel" style="margin-top:22px"><div class="row" style="margin-bottom:12px;align-items:center"><strong>下载任务</strong><div style="display:flex;gap:8px;justify-content:flex-end"><button id="retryAllFailed" class="danger btn-sm hidden">一键重试全部失败任务 (<span id="failedCount">0</span>)</button><button id="clearCompleted" class="btn-sm">清空已完成</button><button id="clearFailed" class="btn-sm">清空失败</button></div></div><div id="tasks" class="hint">暂无任务</div></section></main>
+<section class="panel queue">
+<div class="queue-bar">
+  <strong>下载任务</strong>
+  <button id="retryAllFailed" class="danger btn-sm hidden">一键重试全部失败任务 (<span id="failedCount">0</span>)</button>
+  <button id="clearCompleted" class="btn-sm">清空已完成</button>
+  <button id="clearFailed" class="btn-sm">清空失败</button>
+</div>
+<div class="queue-bar">
+  <div id="taskFilters" role="group" aria-label="任务状态">
+    <button class="btn-sm" data-state="all" aria-pressed="true">全部 <span>0</span></button>
+    <button class="btn-sm" data-state="queued" aria-pressed="false">排队中 <span>0</span></button>
+    <button class="btn-sm" data-state="active" aria-pressed="false">进行中 <span>0</span></button>
+    <button class="btn-sm" data-state="done" aria-pressed="false">已完成 <span>0</span></button>
+    <button class="btn-sm" data-state="failed" aria-pressed="false">失败 <span>0</span></button>
+  </div>
+  <input type="search" id="taskQuery" aria-label="查找任务标题或分 P" placeholder="查找任务标题或分 P">
+  <button class="btn-sm" id="resetTasks">重置筛选</button>
+</div>
+<div id="taskSummary" class="hint" role="status">正在读取任务…</div>
+<div id="taskError" class="error" role="alert"></div>
+<div id="tasks" class="hint"></div>
+<template id="taskRow">
+  <div class="task">
+    <div class="task-header">
+      <strong></strong>
+      <div class="task-actions">
+        <button class="retryTask danger btn-sm">重试</button>
+        <button class="playTask primary btn-sm">播放</button>
+      </div>
+    </div>
+    <div class="meta"></div>
+    <progress></progress>
+    <div class="error"></div>
+    <div class="success"></div>
+  </div>
+</template>
+</section></main>
 <dialog id="loginDialog"><h3>扫码登录</h3><div style="text-align:center"><img id="qr" alt="登录二维码" style="width:256px;height:256px;background:white;border-radius:10px"><p id="qrStatus" class="hint">正在生成二维码…</p><button id="newQR">刷新二维码</button></div><details><summary>Cookie 备用登录</summary><p class="hint">不支持输入账号密码：避免本工具接触你的明文密码。Cookie 仅存于程序内存。</p><input id="cookie" type="password" placeholder="SESSDATA=...; bili_jct=..."><button id="loginSubmit" type="button" class="primary">验证 Cookie</button></details><div id="loginMsg" class="error"></div><button id="closeLogin">关闭</button></dialog>
 <dialog id="downloadDialog"><h3 id="downloadTitle">下载</h3><div id="videoMeta" class="hint"></div><div class="row"><label>下载类型<select id="mode"><option value="video">视频（含音频）</option><option value="audio">仅音频</option></select></label><label>分 P<select id="page"></select></label><label id="qualityWrap">质量<select id="qn"></select></label></div><div class="row" style="margin-top:10px"><label>下载后处理 <select id="dialogAfter"><option value="">保留在原收藏夹</option><option value="move">迁移到另一收藏夹</option><option value="remove">取消收藏</option></select></label><label id="dialogSourceWrap">从收藏夹 <select id="dialogSourceFolder"></select></label><label id="dialogTargetWrap" class="hidden">迁移至目标收藏夹 <select id="dialogTargetFolder"></select></label></div><div id="qualityHint" class="hint" style="margin-top:8px">正在检测实际可用质量…</div><div class="hint">保存到：<span id="dialogPath"></span></div><div class="row" style="margin-top:12px"><button id="cancelDownload">取消</button><button id="confirmDownload" class="primary">开始下载</button></div></dialog>
 <dialog id="playerDialog"><h3 id="playerTitle">本地播放</h3><div id="playerMeta" class="hint"></div><video id="player" controls playsinline></video><div id="playerError" class="error"></div><button id="closePlayer">关闭播放器</button></dialog>
@@ -42,9 +86,135 @@ $('#login').onclick=()=>{$('#loginDialog').showModal();startQR()};$('#newQR').on
 $('#cancelDownload').onclick=()=>$('#downloadDialog').close();$('#confirmDownload').onclick=async()=>{let p=chosen.info.pages[+$('#page').value],after=$('#dialogAfter').value,sourceFolder=+$('#dialogSourceFolder').value,targetFolder=+$('#dialogTargetFolder').value;try{await post('/api/download',{bvid:chosen.info.bvid,cid:p.cid,aid:chosen.aid,title:chosen.info.title,part:p.part,mode:$('#mode').value,qn:+$('#qn').value,output:$('#output').value,duration:p.duration,pageNumber:p.page,pageCount:chosen.info.pages.length,after,sourceFolder,targetFolder});$('#downloadDialog').close();refreshTasks()}catch(e){alert(e.message)}};
 $('#shutdown').onclick=async()=>{if(confirm('退出 BiliGreen？正在下载的任务会中断。')){await post('/api/shutdown',{});document.body.innerHTML='<main><section class="panel"><h2>BiliGreen 已退出</h2><p class="hint">现在可以关闭此页面。</p></section></main>'}};
 function size(n){if(!n)return'0 B';let u=['B','KB','MB','GB'],i=Math.min(3,Math.floor(Math.log(n)/Math.log(1024)));return(n/1024**i).toFixed(i?1:0)+' '+u[i]}
-async function refreshTasks(){let ts=await req('/api/tasks');let failed=ts.filter(t=>t.status==='失败'||t.error);let retryBtn=$('#retryAllFailed');if(failed.length){retryBtn.classList.remove('hidden');$('#failedCount').textContent=failed.length}else{retryBtn.classList.add('hidden')}$('#tasks').innerHTML=ts.length?ts.map(t=>'<div class="task"><div class="task-header"><strong>'+esc(t.name)+'</strong><div class="task-actions">'+(t.can_retry||t.status==='失败'||t.error?'<button class="retryTask danger btn-sm" data-id="'+esc(t.id)+'">重试</button>':'')+(t.playable?'<button class="playTask primary btn-sm" data-id="'+esc(t.id)+'" data-name="'+esc(t.name)+'" data-duration="'+t.duration+'" data-part="'+esc(t.part_info||'单P')+'">播放</button>':'')+'</div></div><div class="meta">'+(t.part_info?esc(t.part_info)+' · ':'')+(t.duration?'长度 '+formatTime(t.duration)+' · ':'')+esc(t.status)+' · '+size(t.downloaded)+' / '+size(t.total)+'</div><progress max="'+(t.total||1)+'" value="'+t.downloaded+'"></progress>'+(t.error?'<div class="error">'+esc(t.error)+'</div>':'')+(t.post_action?'<div class="success">'+esc(t.post_action)+'</div>':'')+'</div>').join(''):'暂无任务'}
+function filterTasks(tasks,state,query){
+  const counts={all:tasks.length,queued:0,active:0,done:0,failed:0};
+  const term=query.trim().toLowerCase();
+  const visible=tasks.filter(t=>{
+    const group=t.error||t.status==='失败'?'failed':
+      t.status.startsWith('完成')?'done':t.status.startsWith('排队')?'queued':'active';
+    counts[group]++;
+    return (state==='all'||group===state) &&
+      (!term||t.name.toLowerCase().includes(term)||(t.part_info||'').toLowerCase().includes(term));
+  });
+  return {counts,visible};
+}
+
+const taskQuery=$('#taskQuery'),taskFilters=$('#taskFilters'),taskList=$('#tasks');
+let taskState='all',taskSnapshot=null,taskRequest=0,taskSettled=0;
+// A submitted retry stays pending until a poll started after its acknowledgement succeeds.
+const pendingRetries=new Map();
+function renderTasks(){
+  const {counts,visible}=filterTasks(taskSnapshot||[],taskState,taskQuery.value);
+  for(const button of taskFilters.children){
+    const key=button.dataset.state;
+    button.setAttribute('aria-pressed',key===taskState);
+    button.querySelector('span').textContent=counts[key];
+  }
+  if(!taskSnapshot)return;
+  $('#retryAllFailed').classList.toggle('hidden',!counts.failed);
+  $('#failedCount').textContent=counts.failed;
+  let summary=!counts.all?'暂无任务':visible.length?'显示 '+visible.length+' / '+counts.all+' 项':'没有匹配的任务';
+  if(visible.length<counts.all)summary+=' · 批量重试和清空会作用于整个队列，包括隐藏的任务。';
+  if($('#taskSummary').textContent!==summary)$('#taskSummary').textContent=summary;
+
+  // Keep existing controls and the browser's scroll anchor across polls.
+  const rows=new Map(Array.from(taskList.children,row=>[row.dataset.id,row]));
+  const ids=new Set(visible.map(t=>t.id));
+  for(const [id,row] of rows)if(!ids.has(id))row.remove();
+  let next=taskList.firstElementChild;
+  for(const t of visible){
+    let row=rows.get(t.id);
+    if(!row){
+      row=$('#taskRow').content.firstElementChild.cloneNode(true);
+      row.dataset.id=t.id;
+      row.querySelector('strong').textContent=t.name;
+      row.querySelector('.retryTask').dataset.id=t.id;
+      Object.assign(row.querySelector('.playTask').dataset,{
+        id:t.id,name:t.name,duration:t.duration||0,part:t.part_info||'单P'
+      });
+    }
+    if(row===next)next=row.nextElementSibling;
+    else taskList.insertBefore(row,next);
+    const retry=row.querySelector('.retryTask');
+    const prev=row.snapshot;
+    row.snapshot=t;
+    const pending=pendingRetries.has(t.id);
+    if(retry.disabled!==pending){
+      retry.disabled=pending;
+      retry.textContent=pending?'已提交…':'重试';
+    }
+    if(prev&&prev.status===t.status&&prev.error===t.error&&prev.can_retry===t.can_retry&&
+       prev.playable===t.playable&&prev.downloaded===t.downloaded&&prev.total===t.total&&
+       prev.post_action===t.post_action)continue;
+    retry.hidden=!(t.can_retry||t.status==='失败'||t.error);
+    row.querySelector('.playTask').hidden=!t.playable;
+    const meta=(t.part_info?t.part_info+' · ':'')+(t.duration?'长度 '+formatTime(t.duration)+' · ':'')+
+      t.status+' · '+size(t.downloaded)+' / '+size(t.total);
+    const label=row.querySelector('.meta');
+    if(label.textContent!==meta)label.textContent=meta;
+    const bar=row.querySelector('progress');
+    if(bar.max!==(t.total||1))bar.max=t.total||1;
+    if(bar.value!==t.downloaded)bar.value=t.downloaded;
+    row.querySelector('.error').textContent=t.error||'';
+    row.querySelector('.success').textContent=t.post_action||'';
+  }
+}
+taskFilters.onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  taskState=button.dataset.state;
+  renderTasks();
+};
+taskQuery.oninput=renderTasks;
+$('#resetTasks').onclick=()=>{
+  taskState='all';
+  taskQuery.value='';
+  renderTasks();
+  taskQuery.focus();
+};
+async function refreshTasks(){
+  const request=++taskRequest;
+  let tasks;
+  try{
+    tasks=await req('/api/tasks');
+    if(!Array.isArray(tasks)||tasks.some(t=>typeof t?.id!=='string'||
+      typeof t.name!=='string'||typeof t.status!=='string'))throw Error();
+  }catch{
+    if(request>taskSettled){
+      taskSettled=request;
+      const message=taskSnapshot?'刷新失败，暂时显示上次的任务。':'读取任务失败，正在自动重试。';
+      if($('#taskError').textContent!==message)$('#taskError').textContent=message;
+      if(!taskSnapshot)$('#taskSummary').textContent='';
+    }
+    return;
+  }
+  if(request<taskSettled)return;
+  taskSettled=request;
+  for(const [id,after] of pendingRetries)if(request>after)pendingRetries.delete(id);
+  taskSnapshot=tasks;
+  $('#taskError').textContent='';
+  renderTasks();
+}
 document.addEventListener('click',async e=>{let b=e.target.closest('.playTask');if(!b)return;$('#playerTitle').textContent=b.dataset.name;$('#playerMeta').textContent=b.dataset.part+' · 长度 '+formatTime(+b.dataset.duration);$('#playerError').textContent='';$('#player').src='/api/media?id='+encodeURIComponent(b.dataset.id);$('#playerDialog').showModal();$('#player').play().catch(()=>{})});$('#player').onerror=()=>{$('#playerError').textContent='浏览器不支持此视频编码，但文件已完整下载。上方仍可查看长度和分P信息。'};$('#closePlayer').onclick=()=>{$('#player').pause();$('#player').removeAttribute('src');$('#player').load();$('#playerDialog').close()};
-document.addEventListener('click',async e=>{let b=e.target.closest('.retryTask');if(!b)return;b.disabled=true;b.textContent='已提交…';try{await post('/api/tasks/retry?id='+encodeURIComponent(b.dataset.id),{});refreshTasks()}catch(err){alert('重试失败：'+err.message);b.disabled=false;b.textContent='重试'}});
+async function retryTask(id){
+  if(pendingRetries.has(id))return;
+  pendingRetries.set(id,Infinity);
+  renderTasks();
+  try{
+    await post('/api/tasks/retry?id='+encodeURIComponent(id),{});
+  }catch(err){
+    pendingRetries.delete(id);
+    renderTasks();
+    alert('重试失败：'+err.message);
+    return;
+  }
+  pendingRetries.set(id,taskRequest);
+  await refreshTasks();
+}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('.retryTask');
+  if(button)retryTask(button.dataset.id);
+});
 $('#retryAllFailed').onclick=async()=>{if(!confirm('确定重新排队重试全部失败任务？'))return;$('#retryAllFailed').disabled=true;try{let res=await post('/api/tasks/retry-failed',{});alert('已将 '+res.retried_count+' 个任务重新加入队列');refreshTasks()}catch(err){alert('重试失败：'+err.message)}finally{$('#retryAllFailed').disabled=false}};
 $('#clearCompleted').onclick=async()=>{try{await req('/api/tasks/clear?type=completed',{method:'DELETE'});refreshTasks()}catch(e){alert(e.message)}};
 $('#clearFailed').onclick=async()=>{try{await req('/api/tasks/clear?type=failed',{method:'DELETE'});refreshTasks()}catch(e){alert(e.message)}};
