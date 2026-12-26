@@ -61,6 +61,14 @@ Videos use `.mp4`; audio-only downloads use `.m4a`. Filenames include the BV ID 
 
 Starting the executable again opens the existing instance. Startup failures are written to `BiliGreen-startup-error.txt` beside the executable.
 
+## Find a task
+
+In the download queue, select queued, in progress, completed or failed, then search by title or part. Status counts cover the whole queue. The line below shows the number of matches. Select **Reset filters** to see all tasks again.
+
+Filters only affect the current view. **Bulk retry and clear apply to all eligible tasks, including hidden ones.** If a download succeeds but the favorites action fails, look under Failed for the error.
+
+Only failed tasks can be retried. If two tabs retry the same failure, or a single retry overlaps with a bulk retry, the task is queued just once for that failure.
+
 ## Privacy and limitations
 
 - The service listens only on `127.0.0.1`.

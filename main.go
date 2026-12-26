@@ -334,10 +334,11 @@ func handleDownload(w http.ResponseWriter, r *http.Request) {
 	}
 	tasks.Lock()
 	tasks.m[id] = t
+	snapshot := *t
 	tasks.Unlock()
 
 	go runDownloadTask(t, &in)
-	writeJSON(w, t)
+	writeJSON(w, snapshot)
 }
 
 func runDownloadTask(t *task, in *downloadInput) {
@@ -357,13 +358,26 @@ func runDownloadTask(t *task, in *downloadInput) {
 	if in.Mode == "audio" {
 		if err := downloadAudio(context.Background(), t, in.BVID, in.CID, in.QN, cookie, in.Output); err != nil {
 			failTask(t, err)
+			return
 		}
-		if t.Status != "失败" && in.After != "" && in.Aid != 0 && in.SourceFolder != 0 {
+		if in.After != "" && in.Aid != 0 && in.SourceFolder != 0 {
 			finishFavoriteAction(context.Background(), t, cookie, in.After, in.SourceFolder, in.TargetFolder, in.Aid, in.BVID, in.Title)
 		}
 	} else {
 		downloadTask(context.Background(), t, in.BVID, in.CID, in.Aid, in.QN, cookie, in.Output, in.After, in.SourceFolder, in.TargetFolder, in.Title)
 	}
+}
+
+// Both retry paths claim the failure under tasks.Lock before dispatching a worker.
+// A stale page must not be able to queue another copy of a running or completed task.
+func claimRetryLocked(t *task) bool {
+	if t.input == nil || (t.Status != "失败" && t.Error == "") {
+		return false
+	}
+	t.Status = "排队重试中"
+	t.Error = ""
+	t.CanRetry = false
+	return true
 }
 
 func handleTaskRetry(w http.ResponseWriter, r *http.Request) {
@@ -384,14 +398,17 @@ func handleTaskRetry(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, 404, "任务不存在或缺少重试信息")
 		return
 	}
+	if !claimRetryLocked(t) {
+		tasks.Unlock()
+		jsonError(w, http.StatusConflict, "任务已不在失败状态，请刷新队列")
+		return
+	}
 	in := *t.input
-	t.Status = "排队重试中"
-	t.Error = ""
-	t.CanRetry = false
+	snapshot := *t
 	tasks.Unlock()
 
 	go runDownloadTask(t, &in)
-	writeJSON(w, map[string]any{"ok": true, "task": t})
+	writeJSON(w, map[string]any{"ok": true, "task": snapshot})
 }
 
 func handleTaskRetryFailed(w http.ResponseWriter, r *http.Request) {
@@ -402,10 +419,7 @@ func handleTaskRetryFailed(w http.ResponseWriter, r *http.Request) {
 	tasks.Lock()
 	var toRetry []*task
 	for _, t := range tasks.m {
-		if (t.Status == "失败" || t.Error != "") && t.input != nil {
-			t.Status = "排队重试中"
-			t.Error = ""
-			t.CanRetry = false
+		if claimRetryLocked(t) {
 			toRetry = append(toRetry, t)
 		}
 	}
@@ -475,8 +489,6 @@ func downloadTask(ctx context.Context, t *task, bvid string, cid, aid int64, qn 
 	if len(out.Data.DURL) == 0 || out.Data.Quality != qn || qn > 80 {
 		if err := downloadDASH(ctx, t, bvid, cid, qn, cookie, output); err != nil {
 			failTask(t, err)
-		}
-		if t.Status == "失败" {
 			return
 		}
 		if after != "" && aid != 0 && sourceFolder != 0 {
